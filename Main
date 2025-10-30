@@ -1,0 +1,269 @@
+import java.util.*;
+
+class Paciente implements Comparable<Paciente> {
+    private String id;
+    private String nombre;
+    private int categoria;
+    private long tiempoLlegada;
+    private Stack<String> historialCambios;
+
+    public Paciente(String id, String nombre, int categoria, long tiempoLlegada) {
+        this.id = id;
+        this.nombre = nombre;
+        this.categoria = categoria;
+        this.tiempoLlegada = tiempoLlegada;
+        this.historialCambios = new Stack<>();
+    }
+
+    public String getId() { return id; }
+    public String getNombre() { return nombre; }
+    public int getCategoria() { return categoria; }
+    public void setCategoria(int nuevaCategoria) { this.categoria = nuevaCategoria; }
+    public long getTiempoLlegada() { return tiempoLlegada; }
+
+    public void registrarCambio(String descripcion) {
+        historialCambios.push(descripcion);
+    }
+
+    public int compareTo(Paciente otro) {
+        if (this.categoria != otro.categoria)
+            return Integer.compare(this.categoria, otro.categoria);
+        return Long.compare(this.tiempoLlegada, otro.tiempoLlegada);
+    }
+}
+
+class ColaPrioridadPacientes {
+
+    private Paciente[] heap;
+    private int tamano;
+
+    public ColaPrioridadPacientes(int capacidad) {
+        heap = new Paciente[capacidad];
+        tamano = 0;
+    }
+
+    public boolean estaVacia() {
+        return tamano == 0;
+    }
+
+    public void insertar(Paciente p) {
+        heap[tamano] = p;
+        subir(tamano);
+        tamano++;
+    }
+
+    public Paciente extraerMin() {
+        if (tamano == 0) return null;
+        Paciente min = heap[0];
+        heap[0] = heap[tamano - 1];
+        tamano--;
+        bajar(0);
+        return min;
+    }
+
+    public Paciente obtenerMin() {
+        if (tamano == 0) return null;
+        return heap[0];
+    }
+
+    private void subir(int i) {
+        while (i > 0 && heap[i].compareTo(heap[(i-1)/2]) < 0) {
+            intercambiar(i, (i-1)/2);
+            i = (i-1)/2;
+        }
+    }
+
+    private void bajar(int i) {
+        while (true) {
+            int izq = 2*i + 1;
+            int der = 2*i + 2;
+            int menor = i;
+
+            if (izq < tamano && heap[izq].compareTo(heap[menor]) < 0) menor = izq;
+            if (der < tamano && heap[der].compareTo(heap[menor]) < 0) menor = der;
+
+            if (menor != i) {
+                intercambiar(i, menor);
+                i = menor;
+            } else break;
+        }
+    }
+
+    private void intercambiar(int i, int j) {
+        Paciente temp = heap[i];
+        heap[i] = heap[j];
+        heap[j] = temp;
+    }
+}
+
+class HashPacientesEncadenado {
+
+    private LinkedList<Nodo>[] tabla;
+    private int M;
+
+    private static class Nodo {
+        String key;
+        Paciente value;
+        Nodo(String key, Paciente value) { this.key = key; this.value = value; }
+    }
+
+    public HashPacientesEncadenado(int M) {
+        this.M = M;
+        tabla = new LinkedList[M];
+        for (int i = 0; i < M; i++) tabla[i] = new LinkedList<>();
+    }
+
+    private int hash(String key) {
+        return Math.abs(key.hashCode()) % M;
+    }
+
+    public void put(String key, Paciente p) {
+        int i = hash(key);
+        for (Nodo n : tabla[i]) {
+            if (n.key.equals(key)) { n.value = p; return; }
+        }
+        tabla[i].add(new Nodo(key, p));
+    }
+
+    public Paciente get(String key) {
+        int i = hash(key);
+        for (Nodo n : tabla[i]) {
+            if (n.key.equals(key)) return n.value;
+        }
+        return null;
+    }
+
+    public void remove(String key) {
+        int i = hash(key);
+        tabla[i].removeIf(n -> n.key.equals(key));
+    }
+}
+
+
+class HashPacientesSondeoLineal {
+
+    private String[] keys;
+    private Paciente[] values;
+    private int M;
+
+    public HashPacientesSondeoLineal(int M) {
+        this.M = M;
+        keys = new String[M];
+        values = new Paciente[M];
+    }
+
+    private int hash(String key) {
+        return Math.abs(key.hashCode()) % M;
+    }
+
+    public void put(String key, Paciente p) {
+        int i = hash(key);
+        while (keys[i] != null) {
+            if (keys[i].equals(key)) { values[i] = p; return; }
+            i = (i + 1) % M;
+        }
+        keys[i] = key;
+        values[i] = p;
+    }
+
+    public Paciente get(String key) {
+        int i = hash(key);
+        while (keys[i] != null) {
+            if (keys[i].equals(key)) return values[i];
+            i = (i + 1) % M;
+        }
+        return null;
+    }
+
+    public void remove(String key) {
+        int i = hash(key);
+        while (keys[i] != null) {
+            if (keys[i].equals(key)) {
+                keys[i] = null;
+                values[i] = null;
+                return;
+            }
+            i = (i + 1) % M;
+        }
+    }
+}
+
+class ArbolPacientes {
+
+    private Nodo raiz;
+
+    private class Nodo {
+        Paciente p;
+        Nodo izq, der;
+        Nodo(Paciente p) { this.p = p; }
+    }
+
+    public void insertar(Paciente p) {
+        raiz = insertarRec(raiz, p);
+    }
+
+    private Nodo insertarRec(Nodo n, Paciente p) {
+        if (n == null) return new Nodo(p);
+        if (p.getId().compareTo(n.p.getId()) < 0) n.izq = insertarRec(n.izq, p);
+        else n.der = insertarRec(n.der, p);
+        return n;
+    }
+
+    public Paciente buscar(String id) {
+        return buscarRec(raiz, id);
+    }
+
+    private Paciente buscarRec(Nodo n, String id) {
+        if (n == null) return null;
+        int cmp = id.compareTo(n.p.getId());
+        if (cmp == 0) return n.p;
+        return cmp < 0 ? buscarRec(n.izq, id) : buscarRec(n.der, id);
+    }
+    public List<Paciente> obtenerPacientesEnOrden() {
+        List<Paciente> lista = new ArrayList<>();
+        recorrerInOrden(raiz, lista);
+        return lista;
+    }
+
+    private void recorrerInOrden(Nodo n, List<Paciente> lista) {
+        if (n != null) {
+            recorrerInOrden(n.izq, lista);
+            lista.add(n.p);
+            recorrerInOrden(n.der, lista);
+        }
+    }
+
+}
+
+class Hospital {
+
+    private ColaPrioridadPacientes colaAtencion;
+    private HashPacientesEncadenado salaEspera;
+    private ArbolPacientes historicoPacientes;
+
+    public Hospital() {
+        colaAtencion = new ColaPrioridadPacientes(2000);
+        salaEspera = new HashPacientesEncadenado(10007);
+        historicoPacientes = new ArbolPacientes();
+    }
+
+    public void registrarPaciente(Paciente p) {
+        colaAtencion.insertar(p);
+        salaEspera.put(p.getId(), p);
+    }
+
+    public Paciente atenderSiguiente() {
+        Paciente p = colaAtencion.extraerMin();
+        if (p != null) {
+            salaEspera.remove(p.getId());
+            historicoPacientes.insertar(p);
+        }
+        return p;
+    }
+
+    public Paciente buscarPacienteActivo(String id) {
+        return salaEspera.get(id); }
+
+    public Paciente buscarPacienteHistorico(String id) {
+        return historicoPacientes.buscar(id); }
+}
